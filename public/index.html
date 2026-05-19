@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Weather App — K8s Lab</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      min-height: 100vh;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .card {
+      background: rgba(255,255,255,0.07);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 20px;
+      padding: 40px;
+      width: 100%;
+      max-width: 460px;
+      color: #fff;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+    }
+    h1 { font-size: 1.6rem; font-weight: 600; margin-bottom: 6px; }
+    .subtitle { font-size: 0.8rem; color: rgba(255,255,255,0.45); margin-bottom: 28px; }
+    .search-row { display: flex; gap: 10px; margin-bottom: 28px; }
+    input {
+      flex: 1; padding: 12px 16px; border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.08); color: #fff;
+      font-size: 0.95rem; outline: none;
+    }
+    input::placeholder { color: rgba(255,255,255,0.35); }
+    input:focus { border-color: rgba(255,255,255,0.45); }
+    button {
+      padding: 12px 20px; border-radius: 10px; border: none;
+      background: #4f8ef7; color: #fff; font-size: 0.95rem;
+      font-weight: 600; cursor: pointer;
+    }
+    button:hover { background: #3a7af5; }
+    .error {
+      background: rgba(255,80,80,0.15); border: 1px solid rgba(255,80,80,0.3);
+      border-radius: 10px; padding: 12px 16px; font-size: 0.9rem;
+      color: #ff9f9f; margin-bottom: 20px; display: none;
+    }
+    .weather-result { display: none; }
+    .weather-result.visible { display: block; }
+    .city-name { font-size: 1.8rem; font-weight: 700; }
+    .country { color: rgba(255,255,255,0.5); font-size: 1rem; }
+    .temp-row { display: flex; align-items: center; gap: 10px; margin: 16px 0 8px; }
+    .temp { font-size: 3.5rem; font-weight: 300; letter-spacing: -2px; }
+    .weather-icon { width: 64px; height: 64px; }
+    .description { text-transform: capitalize; color: rgba(255,255,255,0.6); margin-bottom: 24px; }
+    .details { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .detail-box { background: rgba(255,255,255,0.06); border-radius: 12px; padding: 14px 16px; }
+    .detail-label { font-size: 0.72rem; color: rgba(255,255,255,0.4); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; }
+    .detail-value { font-size: 1.1rem; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>☁️ Weather App</h1>
+    <p class="subtitle">Kubernetes Lab · Node.js + OpenWeather API</p>
+    <div class="search-row">
+      <input type="text" id="cityInput" placeholder="Enter city name..." />
+      <button onclick="getWeather()">Search</button>
+    </div>
+    <div id="error" class="error"></div>
+    <div id="result" class="weather-result">
+      <div class="city-name" id="cityName"></div>
+      <div class="country" id="country"></div>
+      <div class="temp-row">
+        <div class="temp" id="temp"></div>
+        <img class="weather-icon" id="icon" src="" alt="weather icon" />
+      </div>
+      <div class="description" id="description"></div>
+      <div class="details">
+        <div class="detail-box">
+          <div class="detail-label">Feels Like</div>
+          <div class="detail-value" id="feelsLike"></div>
+        </div>
+        <div class="detail-box">
+          <div class="detail-label">Humidity</div>
+          <div class="detail-value" id="humidity"></div>
+        </div>
+        <div class="detail-box">
+          <div class="detail-label">Wind Speed</div>
+          <div class="detail-value" id="wind"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    document.getElementById('cityInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter') getWeather();
+    });
+    async function getWeather() {
+      const city = document.getElementById('cityInput').value.trim();
+      const errorEl = document.getElementById('error');
+      const resultEl = document.getElementById('result');
+      errorEl.style.display = 'none';
+      resultEl.classList.remove('visible');
+      if (!city) { errorEl.textContent = 'Please enter a city name.'; errorEl.style.display = 'block'; return; }
+      try {
+        const res = await fetch(`/weather?city=${encodeURIComponent(city)}`);
+        const data = await res.json();
+        if (!res.ok) { errorEl.textContent = data.error || 'Something went wrong.'; errorEl.style.display = 'block'; return; }
+        document.getElementById('cityName').textContent = data.city;
+        document.getElementById('country').textContent = data.country;
+        document.getElementById('temp').textContent = `${Math.round(data.temp)}°C`;
+        document.getElementById('feelsLike').textContent = `${Math.round(data.feels_like)}°C`;
+        document.getElementById('humidity').textContent = `${data.humidity}%`;
+        document.getElementById('wind').textContent = `${data.wind_speed} m/s`;
+        document.getElementById('description').textContent = data.description;
+        document.getElementById('icon').src = `https://openweathermap.org/img/wn/${data.icon}@2x.png`;
+        resultEl.classList.add('visible');
+      } catch (err) {
+        errorEl.textContent = 'Network error. Is the server running?';
+        errorEl.style.display = 'block';
+      }
+    }
+  </script>
+</body>
+</html>
